@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="no">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hyrdehund</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: #0d130a;
+      background-image: radial-gradient(ellipse at 50% 0%, #162010 0%, #0d130a 70%);
+      color: #eee;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      user-select: none;
+    }
+
+    h1 {
+      font-size: 2.8rem;
+      font-weight: 900;
+      letter-spacing: 8px;
+      color: #e8b86d;
+      text-shadow: 0 0 30px rgba(232,184,109,0.4);
+      margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 0.8rem;
+      color: #445;
+      margin-bottom: 28px;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+    }
+
+    /* ── Stats bar ── */
+    .stats {
+      display: flex;
+      gap: 40px;
+      margin-bottom: 16px;
+      background: rgba(255,255,255,0.04);
+      padding: 14px 36px;
+      border-radius: 50px;
+      border: 1px solid rgba(255,255,255,0.08);
+    }
+    .stat { text-align: center; }
+    .stat-label {
+      font-size: 0.6rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #445;
+      margin-bottom: 2px;
+    }
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #e8b86d;
+      font-variant-numeric: tabular-nums;
+      line-height: 1;
+    }
+
+    /* ── Level picker ── */
+    #level-picker {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      max-width: 580px;
+      margin-bottom: 18px;
+    }
+    .lp-cell {
+      width: 54px;
+      border-radius: 8px;
+      padding: 5px 4px 4px;
+      text-align: center;
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(255,255,255,0.04);
+      transition: all 0.12s;
+    }
+    .lp-cell:hover:not(.locked) { transform: translateY(-2px); background: rgba(255,255,255,0.09); }
+    .lp-cell.active  { border-color: #e8b86d; background: rgba(232,184,109,0.1); }
+    .lp-cell.locked  { cursor: default; opacity: 0.28; }
+    .lp-num {
+      font-size: 0.68rem;
+      font-weight: 700;
+      color: #667;
+      line-height: 1;
+      margin-bottom: 3px;
+    }
+    .lp-cell.active .lp-num { color: #e8b86d; }
+    .lp-stars { font-size: 0.6rem; letter-spacing: 0.5px; line-height: 1; }
+    .sg { color: #e8b86d; }
+    .ss { color: #aab; }
+    .sb { color: #a07040; }
+    .se { color: #334; }
+    .lp-lock { font-size: 0.8rem; color: #445; margin-top: 2px; }
+
+    /* ── Board ── */
+    #board-wrap {
+      padding: 14px;
+      background: rgba(0,0,0,0.35);
+      border-radius: 14px;
+      border: 1px solid rgba(255,255,255,0.06);
+      margin-bottom: 18px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+    }
+    #board { display: inline-grid; gap: 3px; }
+
+    .cell {
+      width: 52px;
+      height: 52px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 26px;
+      position: relative;
+    }
+    .wall {
+      background: #2d1f0f;
+      box-shadow: inset 0 3px 5px rgba(0,0,0,0.5), inset 0 -1px 0 rgba(255,255,255,0.04);
+    }
+    .floor     { background: #111a0c; }
+    .target    { background: #111a0c; }
+    .target::after {
+      content: '';
+      width: 22px; height: 22px;
+      border: 3px solid #c8a044;
+      border-radius: 4px;
+      position: absolute;
+      box-shadow: 0 0 10px rgba(200,160,68,0.35);
+      transform: rotate(45deg);
+    }
+    .box {
+      background: #111a0c;
+    }
+    .box::before { content: '🐑'; }
+    .box-done {
+      background: #111a0c;
+      box-shadow: 0 0 12px rgba(200,160,68,0.4);
+    }
+    .box-done::before { content: '🐑'; }
+    .player        { background: #111a0c; }
+    .player::before { content: '🐕'; font-size: 28px; }
+    .player-target { background: #111a0c; }
+    .player-target::before { content: '🐕'; font-size: 28px; }
+    .player-target::after {
+      content: '';
+      width: 22px; height: 22px;
+      border: 3px solid #c8a044;
+      border-radius: 4px;
+      position: absolute;
+      box-shadow: 0 0 10px rgba(200,160,68,0.35);
+      transform: rotate(45deg);
+      z-index: -1;
+    }
+
+    /* ── Controls ── */
+    .controls {
+      display: flex; gap: 10px;
+      flex-wrap: wrap; justify-content: center;
+      margin-bottom: 14px;
+    }
+    button {
+      padding: 10px 22px; border: none; border-radius: 8px;
+      cursor: pointer; font-size: 0.88rem; font-weight: 600;
+      transition: all 0.12s ease;
+    }
+    .btn-ghost {
+      background: rgba(255,255,255,0.06); color: #aaa;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .btn-ghost:hover  { background: rgba(255,255,255,0.1); color: #ddd; transform: translateY(-1px); }
+    .btn-ghost:active { transform: translateY(0); }
+    .btn-gold { background: #e8b86d; color: #1a1500; }
+    .btn-gold:hover  { background: #f2c97d; transform: translateY(-1px); }
+    .btn-gold:active { transform: translateY(0); }
+
+    /* ── Hint ── */
+    .hint { font-size: 0.72rem; color: #334; text-align: center; line-height: 1.9; }
+    kbd {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 4px; padding: 1px 6px;
+      font-family: monospace; font-size: 0.68rem; color: #667;
+    }
+
+    /* ── Win overlay ── */
+    #win-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(6px);
+      align-items: center; justify-content: center;
+      z-index: 100;
+    }
+    #win-overlay.show { display: flex; }
+    .win-card {
+      background: #13172a;
+      border: 1px solid rgba(232,184,109,0.3);
+      border-radius: 22px;
+      padding: 44px 60px;
+      text-align: center;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.7);
+      animation: pop 0.38s cubic-bezier(0.34, 1.56, 0.64, 1);
+      min-width: 320px;
+    }
+    @keyframes pop {
+      from { transform: scale(0.75); opacity: 0; }
+      to   { transform: scale(1); opacity: 1; }
+    }
+    .win-stars {
+      display: flex; gap: 14px;
+      justify-content: center; margin-bottom: 20px;
+    }
+    .win-star {
+      font-size: 3rem;
+      opacity: 0.15; filter: grayscale(1);
+      transform: scale(0.7);
+      transition: opacity 0.3s, transform 0.35s cubic-bezier(0.34,1.56,0.64,1), filter 0.3s;
+    }
+    .win-star.lit { opacity: 1; filter: none; transform: scale(1.15); }
+    .win-title { font-size: 1.6rem; font-weight: 800; color: #e8b86d; margin-bottom: 10px; }
+    .win-detail { color: #667; font-size: 0.95rem; line-height: 1.7; margin-bottom: 6px; }
+    .win-detail strong { color: #ccc; }
+    .win-tip { font-size: 0.82rem; color: #556; margin-bottom: 28px; line-height: 1.5; }
+    .win-tip .hl { color: #e8b86d; }
+    .win-buttons { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+
+<h1>HYRDEHUND</h1>
+<p class="subtitle">Gjett sauene inn i innhegningene</p>
+
+<div class="stats">
+  <div class="stat">
+    <div class="stat-label">Nivå</div>
+    <div class="stat-value" id="stat-level">1 / 15</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Trekk</div>
+    <div class="stat-value" id="stat-moves">0</div>
+  </div>
+  <div class="stat">
+    <div class="stat-label">Tid</div>
+    <div class="stat-value" id="stat-time">0:00</div>
+  </div>
+</div>
+
+<div id="level-picker"></div>
+
+<div id="board-wrap"><div id="board"></div></div>
+
+<div class="controls" id="controls-normal">
+  <button class="btn-ghost" onclick="undoMove()">↩ Angre</button>
+  <button class="btn-ghost" onclick="resetLevel()">↺ Start på nytt</button>
+  <button class="btn-ghost" id="btn-solution" onclick="showSolution()">💡 Se løsning</button>
+</div>
+
+<div class="controls" id="controls-playback" style="display:none">
+  <button class="btn-ghost" onclick="stopPlayback()">⏹ Stopp</button>
+</div>
+
+<div id="solution-banner" style="display:none;text-align:center;margin-bottom:10px;font-size:0.85rem;color:#778;">
+  <span id="solution-banner-text"></span>
+  &nbsp; <button class="btn-ghost" style="padding:6px 14px;font-size:0.8rem" onclick="resetLevel()">↺ Prøv selv</button>
+</div>
+
+<div class="hint" id="hint-normal">
+  <kbd>↑↓←→</kbd> eller <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> — flytt hunden
+  &nbsp;·&nbsp; <kbd>U</kbd> angre &nbsp;·&nbsp; <kbd>R</kbd> start på nytt
+</div>
+
+<div id="win-overlay">
+  <div class="win-card">
+    <div class="win-stars">
+      <span class="win-star" id="ws0">⭐</span>
+      <span class="win-star" id="ws1">⭐</span>
+      <span class="win-star" id="ws2">⭐</span>
+    </div>
+    <div class="win-title"  id="win-title"></div>
+    <div class="win-detail" id="win-detail"></div>
+    <div class="win-tip"    id="win-tip"></div>
+    <div class="win-buttons">
+      <button class="btn-ghost" onclick="resetAndClose()">↺ Prøv igjen</button>
+      <button class="btn-gold"  id="btn-next" onclick="nextLevel()">Neste nivå →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════
+//  LEVELS
+//  Symbols: # wall  (space) floor  $ box  . target  @ player
+//  par = minimum moves for 3 stars
+//  Stars: 3★ ≤ par | 2★ ≤ floor(par * 1.75) | 1★ = finish
+// ═══════════════════════════════════════════════════════════════
+const LEVELS = [
+
+  // 1 — Første beitning (1 sau · par 1)
+  { name: "Første beitning", par: 1, map: [
+    "#####",
+    "# @ #",
+    "# $ #",
+    "# . #",
+    "#####"
+  ]},
+
+  // 2 — Rundt lyngen (1 sau · par 4)
+  { name: "Rundt lyngen", par: 4, map: [
+    "######",
+    "# @  #",
+    "# $  #",
+    "#  . #",
+    "#    #",
+    "######"
+  ]},
+
+  // 3 — Tvillinglam (2 sauer · par 4)
+  { name: "Tvillinglam", par: 4, map: [
+    "#######",
+    "# @   #",
+    "# $$  #",
+    "# ..  #",
+    "#     #",
+    "#######"
+  ]},
+
+  // 4 — Parvis (2 sauer · par 6)
+  { name: "Parvis", par: 6, map: [
+    "#######",
+    "#     #",
+    "# . . #",
+    "# $ $ #",
+    "#  @  #",
+    "#######"
+  ]},
+
+  // 5 — Beitedagen (2 sauer · par 8)
+  { name: "Beitedagen", par: 8, map: [
+    "#######",
+    "# @   #",
+    "#     #",
+    "# $$  #",
+    "#     #",
+    "# ..  #",
+    "#######"
+  ]},
+
+  // 6 — Kveldsdrift (2 sauer · par 10)
+  { name: "Kveldsdrift", par: 10, map: [
+    "#######",
+    "#  @  #",
+    "#  $  #",
+    "#     #",
+    "#  $  #",
+    "# ..  #",
+    "#######"
+  ]},
+
+  // 7 — Stien (2 sauer · par 8)
+  { name: "Stien", par: 8, map: [
+    "########",
+    "#  @   #",
+    "#  $   #",
+    "#      #",
+    "#   $  #",
+    "# .    #",
+    "#   .  #",
+    "########"
+  ]},
+
+  // 8 — På kryss (2 sauer · par 13)
+  { name: "På kryss", par: 13, map: [
+    "########",
+    "# @    #",
+    "# $    #",
+    "#      #",
+    "#    $ #",
+    "#  .   #",
+    "#    . #",
+    "########"
+  ]},
+
+  // 9 — Treflokken (3 sauer · par 13)
+  { name: "Treflokken", par: 13, map: [
+    "#########",
+    "#   @   #",
+    "#  $ $  #",
+    "#   $   #",
+    "#  . .  #",
+    "#   .   #",
+    "#########"
+  ]},
+
+  // 10 — Tre på rad (3 sauer · par 13)
+  { name: "Tre på rad", par: 13, map: [
+    "#########",
+    "#  @    #",
+    "# $$$   #",
+    "#       #",
+    "# ...   #",
+    "#########"
+  ]},
+
+  // 11 — Spredt flokk (3 sauer · par 20)
+  { name: "Spredt flokk", par: 20, map: [
+    "#########",
+    "# @     #",
+    "# $     #",
+    "#   $   #",
+    "#     $ #",
+    "#  ...  #",
+    "#########"
+  ]},
+
+  // 12 — Fire hjørner (4 sauer · par 30)
+  { name: "Fire hjørner", par: 30, map: [
+    "#########",
+    "#   @   #",
+    "# $   $ #",
+    "#       #",
+    "#  ...  #",
+    "# $   $ #",
+    "#   .   #",
+    "#       #",
+    "#########"
+  ]},
+
+  // 13 — Veigrep (4 sauer · par 25)
+  { name: "Veigrep", par: 25, map: [
+    "#########",
+    "#   @   #",
+    "#  $ $  #",
+    "#  $ $  #",
+    "#       #",
+    "# .. .. #",
+    "#########"
+  ]},
+
+  // 14 — Villmark (4 sauer · par 23)
+  { name: "Villmark", par: 23, map: [
+    "##########",
+    "#   @    #",
+    "# $$     #",
+    "#        #",
+    "# ....   #",
+    "#        #",
+    "#   $$   #",
+    "#        #",
+    "##########"
+  ]},
+
+  // 15 — Mesterhund (4 sauer · par 27)
+  { name: "Mesterhund", par: 27, map: [
+    "##########",
+    "#  @     #",
+    "# $ $    #",
+    "#        #",
+    "#  . .   #",
+    "#        #",
+    "# $ $    #",
+    "#  . .   #",
+    "##########"
+  ]},
+];
+
+// ═══════════════════════════════════════════════════════════════
+//  CONSTANTS
+// ═══════════════════════════════════════════════════════════════
+const W = '#', FL = ' ', BOX = '$', TGT = '.', BOX_TGT = '*', PLR = '@', PLR_TGT = '+';
+const CLASS_MAP = {
+  [W]: 'wall', [FL]: 'floor', [TGT]: 'target',
+  [BOX]: 'box', [BOX_TGT]: 'box-done',
+  [PLR]: 'player', [PLR_TGT]: 'player-target',
+};
+const LS_KEY = 'hyrdehund_v1_stars';
+
+// ═══════════════════════════════════════════════════════════════
+//  PROGRESS (localStorage)
+// ═══════════════════════════════════════════════════════════════
+function loadProg()  { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; } }
+function saveProg(i, s) {
+  const p = loadProg();
+  if ((p[i] || 0) < s) { p[i] = s; localStorage.setItem(LS_KEY, JSON.stringify(p)); }
+}
+function isUnlocked(i) { if (i === 0) return true; return (loadProg()[i-1] || 0) >= 1; }
+function bestStars(i)  { return loadProg()[i] || 0; }
+
+// ═══════════════════════════════════════════════════════════════
+//  STARS
+// ═══════════════════════════════════════════════════════════════
+function calcStars(i, m) {
+  const par = LEVELS[i].par;
+  if (m <= par)                    return 3;
+  if (m <= Math.floor(par * 1.75)) return 2;
+  return 1;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════════════════
+let idx = 0, grid = [], pr, pc;
+let moves = 0, history = [];
+let startTime = null, elapsed = 0, ticker = null, solved = false;
+
+// ═══════════════════════════════════════════════════════════════
+//  LEVEL PICKER
+// ═══════════════════════════════════════════════════════════════
+function starHTML(n) {
+  const cls = n === 3 ? 'sg' : n === 2 ? 'ss' : n === 1 ? 'sb' : 'se';
+  return `<span class="${cls}">${'★'.repeat(n)}</span><span class="se">${'☆'.repeat(3-n)}</span>`;
+}
+
+function buildPicker() {
+  const wrap = document.getElementById('level-picker');
+  wrap.innerHTML = '';
+  LEVELS.forEach((lvl, i) => {
+    const unlocked = isUnlocked(i);
+    const best = bestStars(i);
+    const el = document.createElement('div');
+    el.className = 'lp-cell' + (i === idx ? ' active' : '') + (!unlocked ? ' locked' : '');
+    el.title = unlocked ? `${i+1}. ${lvl.name} (par ${lvl.par})` : 'Fullfør forrige nivå for å låse opp';
+    if (unlocked) {
+      el.innerHTML = `<div class="lp-num">${i+1}</div><div class="lp-stars">${starHTML(best)}</div>`;
+      el.onclick = () => { idx = i; loadLevel(); };
+    } else {
+      el.innerHTML = `<div class="lp-num">${i+1}</div><div class="lp-lock">🔒</div>`;
+    }
+    wrap.appendChild(el);
+  });
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  LOADING
+// ═══════════════════════════════════════════════════════════════
+function parseMap(rows) {
+  const g = rows.map(r => r.split(''));
+  let rr = 0, rc = 0;
+  for (let r = 0; r < g.length; r++)
+    for (let c = 0; c < g[r].length; c++)
+      if (g[r][c] === PLR || g[r][c] === PLR_TGT) { rr = r; rc = c; }
+  return { g, rr, rc };
+}
+
+function loadLevel() {
+  if (!isUnlocked(idx)) return;
+  const { g, rr, rc } = parseMap(LEVELS[idx].map);
+  grid = g; pr = rr; pc = rc;
+  moves = 0; history = []; solved = false;
+  stopTimer(); startTime = null; elapsed = 0;
+  document.getElementById('solution-banner').style.display  = 'none';
+  document.getElementById('controls-normal').style.display  = 'flex';
+  document.getElementById('controls-playback').style.display = 'none';
+  document.getElementById('hint-normal').style.display      = '';
+  updateStats(); buildPicker(); updateSolutionBtn(); render();
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  LOGIC
+// ═══════════════════════════════════════════════════════════════
+function at(r, c) {
+  if (r < 0 || r >= grid.length || c < 0 || c >= (grid[r]||[]).length) return W;
+  return grid[r][c];
+}
+
+function move(dr, dc) {
+  if (solved) return;
+  const nr = pr+dr, nc = pc+dc;
+  const dest = at(nr, nc);
+  if (dest === W) return;
+
+  const snap = grid.map(r => [...r]);
+
+  if (dest === BOX || dest === BOX_TGT) {
+    const br = nr+dr, bc = nc+dc, beh = at(br, bc);
+    if (beh === W || beh === BOX || beh === BOX_TGT) return;
+    grid[br][bc] = beh === TGT ? BOX_TGT : BOX;
+    grid[nr][nc] = dest === BOX_TGT ? PLR_TGT : PLR;
+  } else {
+    grid[nr][nc] = dest === TGT ? PLR_TGT : PLR;
+  }
+
+  grid[pr][pc] = at(pr,pc) === PLR_TGT ? TGT : FL;
+  history.push({ snap, pr, pc });
+  pr = nr; pc = nc; moves++;
+
+  if (!startTime) startTimer();
+  updateStats(); render(); checkWin();
+}
+
+function undoMove() {
+  if (!history.length) return;
+  const h = history.pop();
+  grid = h.snap; pr = h.pr; pc = h.pc;
+  moves = Math.max(0, moves-1);
+  updateStats(); render();
+}
+
+function checkWin() {
+  for (const row of grid) for (const c of row) if (c === BOX) return;
+  solved = true;
+  stopTimer();
+  const stars = calcStars(idx, moves);
+  saveProg(idx, stars);
+  buildPicker();
+  updateSolutionBtn();
+  showWin(stars);
+}
+
+function resetLevel()    { loadLevel(); }
+function resetAndClose() { closeWin(); loadLevel(); }
+function nextLevel() {
+  closeWin();
+  const n = idx + 1;
+  if (n < LEVELS.length && isUnlocked(n)) { idx = n; loadLevel(); }
+  else if (n >= LEVELS.length)             { idx = 0; loadLevel(); }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  RENDER
+// ═══════════════════════════════════════════════════════════════
+function render() {
+  const board = document.getElementById('board');
+  const cols  = Math.max(...grid.map(r => r.length));
+  board.style.gridTemplateColumns = `repeat(${cols}, 52px)`;
+  board.innerHTML = '';
+  for (const row of grid) {
+    for (let c = 0; c < cols; c++) {
+      const ch  = c < row.length ? row[c] : FL;
+      const div = document.createElement('div');
+      div.className = `cell ${CLASS_MAP[ch] || 'floor'}`;
+      board.appendChild(div);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  TIMER
+// ═══════════════════════════════════════════════════════════════
+function startTimer() {
+  startTime = Date.now() - elapsed*1000;
+  ticker = setInterval(() => {
+    elapsed = Math.floor((Date.now()-startTime)/1000);
+    document.getElementById('stat-time').textContent = fmt(elapsed);
+  }, 500);
+}
+function stopTimer() { clearInterval(ticker); ticker = null; }
+function fmt(s) { return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`; }
+
+// ═══════════════════════════════════════════════════════════════
+//  UI
+// ═══════════════════════════════════════════════════════════════
+function updateStats() {
+  document.getElementById('stat-level').textContent = `${idx+1} / ${LEVELS.length}`;
+  document.getElementById('stat-moves').textContent = moves;
+  document.getElementById('stat-time').textContent  = fmt(elapsed);
+}
+
+function showWin(stars) {
+  const par    = LEVELS[idx].par;
+  const over   = moves - par;
+  const for2   = Math.floor(par * 1.75);
+  const isLast = idx === LEVELS.length - 1;
+
+  document.getElementById('win-title').textContent = LEVELS[idx].name + ' – gjett inn!';
+  document.getElementById('win-detail').innerHTML  =
+    `Du brukte <strong>${moves}</strong> trekk &nbsp;·&nbsp; Par: <strong>${par}</strong> &nbsp;·&nbsp; Tid: <strong>${fmt(elapsed)}</strong>`;
+
+  const tip = document.getElementById('win-tip');
+  if (stars === 3) {
+    tip.innerHTML = '<span class="hl">Perfekt gjeting! 🐕 Beste rute!</span>';
+  } else if (stars === 2) {
+    tip.innerHTML = `<span class="hl">${over} trekk over par</span> — spar ${over} trekk for å nå 3 stjerner!`;
+  } else {
+    const save = moves - for2;
+    tip.innerHTML = `<span class="hl">${over} trekk over par</span> — spar ${save} trekk (≤ ${for2}) for 2 stjerner.`;
+  }
+
+  const nextBtn = document.getElementById('btn-next');
+  nextBtn.textContent = isLast ? '↺ Spill igjen' : 'Neste nivå →';
+
+  const wsEls = ['ws0','ws1','ws2'].map(id => document.getElementById(id));
+  wsEls.forEach(e => e.classList.remove('lit'));
+  document.getElementById('win-overlay').classList.add('show');
+  for (let i = 0; i < stars; i++)
+    setTimeout(() => wsEls[i].classList.add('lit'), 200 + i*250);
+}
+
+function closeWin() { document.getElementById('win-overlay').classList.remove('show'); }
+
+// ═══════════════════════════════════════════════════════════════
+//  BFS SOLVER
+// ═══════════════════════════════════════════════════════════════
+function bfsSolve(levelIdx) {
+  return SOLUTIONS[levelIdx] || null;
+}
+
+// ── Precomputed optimal solutions (BFS-verified in Python) ──
+const SOLUTIONS = [
+  [[1,0]],
+  [[1,0],[0,-1],[1,0],[0,1]],
+  [[1,0],[-1,0],[0,1],[1,0]],
+  [[0,-1],[-1,0],[1,0],[0,1],[0,1],[-1,0]],
+  [[1,0],[1,0],[1,0],[-1,0],[-1,0],[0,1],[1,0],[1,0]],
+  [[1,0],[0,1],[1,0],[0,-1],[1,0],[-1,0],[-1,0],[0,-1],[1,0],[1,0]],
+  [[1,0],[1,0],[1,0],[-1,0],[0,1],[1,0],[1,0],[0,-1]],
+  [[1,0],[1,0],[1,0],[0,-1],[1,0],[0,1],[-1,0],[-1,0],[0,1],[0,1],[0,1],[1,0],[1,0]],
+  [[0,-1],[1,0],[1,0],[-1,0],[-1,0],[0,1],[0,1],[1,0],[1,0],[-1,0],[0,-1],[1,0],[1,0]],
+  [[1,0],[-1,0],[0,-1],[1,0],[1,0],[-1,0],[0,1],[1,0],[-1,0],[-1,0],[0,1],[1,0],[1,0]],
+  [[1,0],[1,0],[1,0],[0,-1],[1,0],[0,1],[-1,0],[-1,0],[-1,0],[0,1],[0,1],[1,0],[1,0],[-1,0],[0,1],[0,1],[1,0],[0,1],[1,0],[0,-1]],
+  [[0,-1],[0,-1],[1,0],[1,0],[0,-1],[1,0],[0,1],[1,0],[0,-1],[1,0],[0,1],[0,1],[-1,0],[0,1],[0,1],[1,0],[0,1],[-1,0],[0,1],[-1,0],[0,-1],[-1,0],[0,1],[-1,0],[0,-1],[0,-1],[-1,0],[0,-1],[1,0],[1,0]],
+  [[1,0],[0,-1],[-1,0],[0,-1],[1,0],[1,0],[1,0],[-1,0],[-1,0],[0,1],[1,0],[1,0],[-1,0],[-1,0],[0,1],[0,1],[1,0],[1,0],[-1,0],[-1,0],[-1,0],[0,1],[1,0],[1,0],[1,0]],
+  [[0,-1],[1,0],[-1,0],[0,-1],[1,0],[1,0],[-1,0],[0,1],[1,0],[0,1],[1,0],[1,0],[0,-1],[1,0],[1,0],[0,1],[-1,0],[-1,0],[1,0],[1,0],[0,1],[-1,0],[-1,0]],
+  [[1,0],[0,1],[-1,0],[0,1],[1,0],[1,0],[-1,0],[-1,0],[0,-1],[0,-1],[0,-1],[1,0],[1,0],[0,-1],[1,0],[0,1],[1,0],[1,0],[0,-1],[1,0],[0,1],[-1,0],[0,1],[0,1],[-1,0],[0,1],[1,0]],
+];
+
+// ═══════════════════════════════════════════════════════════════
+//  SILENT MOVE (for playback — no timer/counter/win side effects)
+// ═══════════════════════════════════════════════════════════════
+function applyMove(dr, dc) {
+  const nr = pr + dr, nc = pc + dc;
+  const dest = at(nr, nc);
+  if (dest === W) return;
+
+  if (dest === BOX || dest === BOX_TGT) {
+    const br = nr + dr, bc = nc + dc, beh = at(br, bc);
+    if (beh === W || beh === BOX || beh === BOX_TGT) return;
+    grid[br][bc] = beh === TGT ? BOX_TGT : BOX;
+    grid[nr][nc] = dest === BOX_TGT ? PLR_TGT : PLR;
+  } else {
+    grid[nr][nc] = dest === TGT ? PLR_TGT : PLR;
+  }
+  grid[pr][pc] = at(pr, pc) === PLR_TGT ? TGT : FL;
+  pr = nr; pc = nc;
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  SOLUTION PLAYBACK
+// ═══════════════════════════════════════════════════════════════
+let playbackActive = false;
+let playbackTimer  = null;
+
+function showSolution() {
+  if (solved || playbackActive) return;
+
+  const solution = bfsSolve(idx);
+  if (!solution) { alert('Ingen løsning funnet.'); return; }
+
+  // Reset til startposisjon uten å trigge UI-bivirkninger
+  loadLevel();
+  playbackActive = true;
+
+  document.getElementById('controls-normal').style.display = 'none';
+  document.getElementById('controls-playback').style.display = 'flex';
+  document.getElementById('hint-normal').style.display = 'none';
+  document.getElementById('solution-banner').style.display = 'none';
+
+  let step = 0;
+  playbackTimer = setInterval(() => {
+    if (step >= solution.length) {
+      clearInterval(playbackTimer);
+      playbackTimer  = null;
+      playbackActive = false;
+      document.getElementById('controls-playback').style.display = 'none';
+      document.getElementById('solution-banner-text').textContent =
+        `Optimal løsning: ${solution.length} trekk`;
+      document.getElementById('solution-banner').style.display = 'block';
+      return;
+    }
+    const [dr, dc] = solution[step++];
+    applyMove(dr, dc);
+    render();
+  }, 380);
+}
+
+function stopPlayback() {
+  if (playbackTimer) { clearInterval(playbackTimer); playbackTimer = null; }
+  playbackActive = false;
+  document.getElementById('controls-playback').style.display  = 'none';
+  document.getElementById('solution-banner').style.display    = 'none';
+  document.getElementById('hint-normal').style.display        = '';
+  document.getElementById('controls-normal').style.display    = 'flex';
+  loadLevel();
+}
+
+// Skjul/vis «Se løsning»-knapp etter seier (kalles fra checkWin)
+function updateSolutionBtn() {
+  const btn = document.getElementById('btn-solution');
+  if (btn) btn.style.display = solved ? 'none' : '';
+}
+
+// ═══════════════════════════════════════════════════════════════
+//  KEYBOARD
+// ═══════════════════════════════════════════════════════════════
+document.addEventListener('keydown', e => {
+  if (playbackActive) { if (e.key === 'Escape') stopPlayback(); return; }
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) e.preventDefault();
+  if ((e.ctrlKey||e.metaKey) && e.key==='z') { e.preventDefault(); undoMove(); return; }
+  switch(e.key) {
+    case 'ArrowUp':    case 'w': case 'W': move(-1, 0); break;
+    case 'ArrowDown':  case 's': case 'S': move( 1, 0); break;
+    case 'ArrowLeft':  case 'a': case 'A': move( 0,-1); break;
+    case 'ArrowRight': case 'd': case 'D': move( 0, 1); break;
+    case 'u': case 'U': undoMove(); break;
+    case 'r': case 'R': resetLevel(); break;
+    case 'Escape': closeWin(); break;
+  }
+});
+
+// ── Start ──
+loadLevel();
+</script>
+</body>
+</html>
